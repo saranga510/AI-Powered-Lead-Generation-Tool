@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeadMiner — Bulk Lead Extractor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --surface: #13161c;
+    --surface2: #1c2029;
+    --border: #2a2f3d;
+    --accent: #00e5a0;
+    --accent2: #0077ff;
+    --warn: #ff6b35;
+    --text: #e8eaf0;
+    --muted: #7a8099;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .logo-text span { color: var(--accent); }
+  .badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(0,229,160,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,160,0.25);
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* Section label */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.4s ease both;
+  }
+  .card:nth-child(2) { animation-delay: 0.05s; }
+  .card:nth-child(3) { animation-delay: 0.1s; }
+  .card:nth-child(4) { animation-delay: 0.15s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .icon { font-size: 16px; }
+
+  /* Form elements */
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,229,160,0.1);
+  }
+  .field input::placeholder { color: var(--muted); }
+
+  .field.password-field { position: relative; }
+  .field.password-field input { padding-right: 44px; }
+  .toggle-pw {
+    position: absolute;
+    right: 12px;
+    top: 34px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px;
+  }
+  .toggle-pw:hover { color: var(--accent); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* Hint */
+  .hint {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+  .hint a { color: var(--accent2); text-decoration: none; }
+  .hint a:hover { text-decoration: underline; }
+
+  /* API notice */
+  .api-notice {
+    background: rgba(0,119,255,0.06);
+    border: 1px solid rgba(0,119,255,0.2);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #7ab8ff;
+    line-height: 1.6;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .api-notice .icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Extract button */
+  .btn-extract {
+    width: 100%;
+    padding: 16px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-extract:hover:not(:disabled) {
+    background: #00ffb3;
+    box-shadow: 0 0 24px rgba(0,229,160,0.35);
+  }
+  .btn-extract:active:not(:disabled) { transform: scale(0.99); }
+  .btn-extract:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Progress */
+  #progressSection { display: none; }
+  .progress-bar-wrap {
+    background: var(--surface2);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+    margin: 16px 0 8px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 100px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  #statusMsg { color: var(--accent); }
+
+  /* Log terminal */
+  .log-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-top: 14px;
+    height: 120px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.8;
+    color: var(--muted);
+  }
+  .log-box .log-ok { color: var(--accent); }
+  .log-box .log-err { color: var(--warn); }
+  .log-box .log-info { color: var(--accent2); }
+
+  /* Results */
+  #resultsSection { display: none; }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .results-count {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .btn-download {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-download:hover { background: rgba(0,229,160,0.1); }
+
+  /* Table */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  thead tr {
+    background: var(--surface2);
+  }
+  th {
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(42,47,61,0.5);
+    color: var(--text);
+    font-size: 12px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  td.na { color: var(--muted); font-style: italic; }
+
+  /* Error banner */
+  .error-banner {
+    display: none;
+    background: rgba(255,107,53,0.08);
+    border: 1px solid rgba(255,107,53,0.3);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--warn);
+    margin-bottom: 16px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+  select option { background: #1c2029; }
+
+  /* Spinner */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(0,0,0,0.3);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 600px) {
+    .row, .row3 { grid-template-columns: 1fr; }
+    header { flex-direction: column; gap: 12px; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⛏</div>
+      <div class="logo-text">Lead<span>Miner</span></div>
+    </div>
+    <span class="badge">BULK EXTRACTOR · v1.0</span>
+  </header>
+
+  <!-- API KEY CARD -->
+  <div class="card">
+    <div class="section-label">Step 01</div>
+    <div class="card-title"><span class="icon">🔑</span> API Configuration</div>
+
+    <div class="field password-field">
+      <label>Google Places API Key</label>
+      <input type="password" id="apiKey" placeholder="AIza••••••••••••••••••••••••••••••••••" autocomplete="off"/>
+      <button class="toggle-pw" onclick="togglePw()" title="Show/hide key">👁</button>
+    </div>
+
+    <div class="api-notice">
+      <span class="icon">ℹ</span>
+      <span>
+        This tool uses the <strong>Google Places API (Text Search)</strong>.<br>
+        Each team member must enter their own API key before extracting leads.<br>
+        Get your key at <a href="https://console.cloud.google.com/apis/library/places-backend.googleapis.com" target="_blank">Google Cloud Console</a> → Enable "Places API" → Create credentials.
+      </span>
+    </div>
+  </div>
+
+  <!-- SEARCH FILTERS CARD -->
+  <div class="card">
+    <div class="section-label">Step 02</div>
+    <div class="card-title"><span class="icon">🔍</span> Search Filters</div>
+
+    <div class="field">
+      <label>Keyword / Business Type</label>
+      <input type="text" id="keyword" placeholder="e.g. restaurant, dentist, gym, digital marketing agency…"/>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>City / Area</label>
+        <input type="text" id="city" placeholder="e.g. Jaipur, Mumbai, Delhi…"/>
+      </div>
+      <div class="field">
+        <label>Pincode / ZIP (optional)</label>
+        <input type="text" id="pincode" placeholder="e.g. 302001"/>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Country</label>
+        <input type="text" id="country" placeholder="India" value="India"/>
+      </div>
+      <div class="field">
+        <label>Max Leads</label>
+        <select id="maxLeads">
+          <option value="20">20 leads</option>
+          <option value="40">40 leads</option>
+          <option value="60">60 leads</option>
+          <option value="100">100 leads</option>
+          <option value="200" selected>200 leads</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="hint">
+      💡 More specific keywords yield better results. Try "restaurants near 302001 Jaipur" or "IT companies Cyber City Gurugram 122002".
+    </div>
+  </div>
+
+  <!-- EXTRACT CARD -->
+  <div class="card">
+    <div class="section-label">Step 03</div>
+    <div class="card-title"><span class="icon">⚡</span> Extract Leads</div>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <button class="btn-extract" id="extractBtn" onclick="startExtraction()">
+      <div class="spinner" id="spinner"></div>
+      <span id="btnLabel">⛏ Start Extracting 200 Leads</span>
+    </button>
+
+    <div id="progressSection">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-info">
+        <span id="statusMsg">Initialising…</span>
+        <span id="progressCount">0 / 0</span>
+      </div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+
+  <!-- RESULTS CARD -->
+  <div class="card" id="resultsSection">
+    <div class="results-header">
+      <div>
+        <div class="section-label">Results</div>
+        <div class="results-count" id="resultsCount">0 leads extracted</div>
+      </div>
+      <button class="btn-download" onclick="downloadCSV()">⬇ Download CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Business Name</th>
+            <th>Phone</th>
+            <th>Email</th>
+            <th>Address</th>
+            <th>Pincode</th>
+            <th>Rating</th>
+          </tr>
+        </thead>
+        <tbody id="leadsTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let allLeads = [];
+let isRunning = false;
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function togglePw() {
+  const inp = document.getElementById('apiKey');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function log(msg, type = '') {
+  const box = document.getElementById('logBox');
+  const line = document.createElement('div');
+  line.className = type ? `log-${type}` : '';
+  const ts = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  line.textContent = `[${ts}]  ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setProgress(done, total) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressCount').textContent = `${done} / ${total}`;
+}
+
+function showError(msg) {
+  const b = document.getElementById('errorBanner');
+  b.textContent = '⚠  ' + msg;
+  b.style.display = 'block';
+}
+
+function hideError() {
+  document.getElementById('errorBanner').style.display = 'none';
+}
+
+function setLoading(state) {
+  const btn = document.getElementById('extractBtn');
+  const lbl = document.getElementById('btnLabel');
+  const sp  = document.getElementById('spinner');
+  btn.disabled = state;
+  sp.style.display = state ? 'block' : 'none';
+  lbl.textContent = state ? 'Extracting leads…' : `⛏ Start Extracting ${document.getElementById('maxLeads').value} Leads`;
+}
+
+// Update button label when max leads changes
+document.getElementById('maxLeads').addEventListener('change', function() {
+  if (!isRunning) {
+    document.getElementById('btnLabel').textContent = `⛏ Start Extracting ${this.value} Leads`;
+  }
+});
+
+// ─── EXTRACT PINCODE FROM ADDRESS ────────────────────────────────────────────
+function extractPincode(address) {
+  if (!address) return '';
+  // Match 6-digit Indian pincodes or 5-digit ZIP codes
+  const match = address.match(/\b(\d{6}|\d{5})\b/);
+  return match ? match[1] : '';
+}
+
+// ─── GOOGLE PLACES TEXT SEARCH ───────────────────────────────────────────────
+async function placesTextSearch(query, apiKey, pageToken = null) {
+  let url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}`;
+  if (pageToken) url += `&pagetoken=${pageToken}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+async function placeDetails(placeId, apiKey) {
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=name,formatted_phone_number,formatted_address,website,rating,types&key=${apiKey}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+// ─── EMAIL GUESSER (best-effort from website domain) ─────────────────────────
+function guessEmail(name, website) {
+  if (!website) return '';
+  try {
+    let domain = new URL(website.startsWith('http') ? website : 'https://' + website).hostname;
+    domain = domain.replace(/^www\./, '');
+    // Common patterns
+    const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+    return `info@${domain}`;
+  } catch { return ''; }
+}
+
+// ─── MAIN EXTRACTION ─────────────────────────────────────────────────────────
+async function startExtraction() {
+  if (isRunning) return;
+
+  hideError();
+  allLeads = [];
+
+  const apiKey  = document.getElementById('apiKey').value.trim();
+  const keyword = document.getElementById('keyword').value.trim();
+  const city    = document.getElementById('city').value.trim();
+  const pincode = document.getElementById('pincode').value.trim();
+  const country = document.getElementById('country').value.trim() || 'India';
+  const maxLeads = parseInt(document.getElementById('maxLeads').value);
+
+  // Validation
+  if (!apiKey)  return showError('Please enter your Google Places API key.');
+  if (!keyword) return showError('Please enter a keyword or business type.');
+  if (!city)    return showError('Please enter a city or area.');
+
+  // Build search query
+  let query = keyword + ' in ' + city;
+  if (pincode) query += ' ' + pincode;
+  query += ', ' + country;
+
+  isRunning = true;
+  setLoading(true);
+
+  document.getElementById('progressSection').style.display = 'block';
+  document.getElementById('resultsSection').style.display = 'none';
+  document.getElementById('logBox').innerHTML = '';
+  document.getElementById('leadsTable').innerHTML = '';
+  setProgress(0, maxLeads);
+  document.getElementById('statusMsg').textContent = 'Searching…';
+
+  log(`Query: "${query}"`, 'info');
+  log(`Target: ${maxLeads} leads`, 'info');
+
+  try {
+    let placeIds   = [];
+    let nextToken  = null;
+    let searchPage = 0;
+
+    // Collect enough place IDs (up to maxLeads)
+    while (placeIds.length < maxLeads) {
+      if (searchPage > 0 && !nextToken) break;
+      if (searchPage > 0) {
+        // Google requires ~2s delay before using next_page_token
+        await new Promise(r => setTimeout(r, 2200));
+      }
+
+      log(`Fetching page ${searchPage + 1} of search results…`);
+      const data = await placesTextSearch(query, apiKey, nextToken);
+
+      if (data.status === 'REQUEST_DENIED') {
+        throw new Error('API key denied. Check that Places API is enabled in Google Cloud Console.');
+      }
+      if (data.status === 'INVALID_REQUEST') {
+        throw new Error('Invalid request. Check your query and API key.');
+      }
+      if (!data.results || data.results.length === 0) {
+        log('No more results from search.', 'err');
+        break;
+      }
+
+      for (const r of data.results) {
+        if (placeIds.length >= maxLeads) break;
+        if (!placeIds.includes(r.place_id)) placeIds.push(r.place_id);
+      }
+
+      log(`Found ${placeIds.length} places so far…`, 'ok');
+      nextToken = data.next_page_token || null;
+      searchPage++;
+
+      if (placeIds.length >= maxLeads || !nextToken) break;
+    }
+
+    log(`Total places to enrich: ${placeIds.length}`, 'info');
+    document.getElementById('statusMsg').textContent = 'Fetching details…';
+
+    // Enrich each place
+    for (let i = 0; i < placeIds.length; i++) {
+      const pid = placeIds[i];
+      try {
+        const det = await placeDetails(pid, apiKey);
+        if (det.status === 'REQUEST_DENIED') throw new Error('API key denied on details call.');
+        const r = det.result || {};
+
+        const address  = r.formatted_address || '';
+        const website  = r.website || '';
+        const phone    = r.formatted_phone_number || '';
+        const pin      = extractPincode(address);
+        const email    = guessEmail(r.name || '', website);
+
+        // If pincode filter is set, skip non-matching pincodes
+        if (pincode && pin && pin !== pincode) {
+          log(`Skipped (pincode mismatch): ${r.name}`, '');
+          continue;
+        }
+
+        const lead = {
+          name:    r.name || '',
+          phone:   phone,
+          email:   email,
+          address: address,
+          pincode: pin,
+          website: website,
+          rating:  r.rating || '',
+        };
+        allLeads.push(lead);
+        addRow(allLeads.length, lead);
+
+        setProgress(allLeads.length, placeIds.length);
+        document.getElementById('resultsCount').textContent = `${allLeads.length} leads extracted`;
+        log(`[${i+1}/${placeIds.length}] ${r.name || 'Unknown'}${phone ? ' · ' + phone : ''}`, 'ok');
+
+      } catch (detErr) {
+        log(`Detail fetch error for place ${i+1}: ${detErr.message}`, 'err');
+      }
+
+      // Small delay to avoid rate limits
+      await new Promise(r => setTimeout(r, 120));
+    }
+
+    document.getElementById('statusMsg').textContent = `Done — ${allLeads.length} leads extracted`;
+    log(`✅ Extraction complete. ${allLeads.length} leads saved.`, 'ok');
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('resultsCount').textContent = `${allLeads.length} leads extracted`;
+
+  } catch (err) {
+    showError(err.message);
+    log('❌ ' + err.message, 'err');
+    document.getElementById('statusMsg').textContent = 'Error — see log above';
+  }
+
+  isRunning = false;
+  setLoading(false);
+}
+
+// ─── ADD ROW TO TABLE ─────────────────────────────────────────────────────────
+function addRow(idx, lead) {
+  const tb = document.getElementById('leadsTable');
+  document.getElementById('resultsSection').style.display = 'block';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${idx}</td>
+    <td>${esc(lead.name)}</td>
+    <td>${lead.phone ? esc(lead.phone) : '<span class="na">—</span>'}</td>
+    <td>${lead.email ? esc(lead.email) : '<span class="na">—</span>'}</td>
+    <td>${esc(lead.address)}</td>
+    <td>${lead.pincode ? esc(lead.pincode) : '<span class="na">—</span>'}</td>
+    <td>${lead.rating ? lead.rating + ' ⭐' : '<span class="na">—</span>'}</td>
+  `;
+  tb.appendChild(tr);
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── DOWNLOAD CSV ─────────────────────────────────────────────────────────────
+function downloadCSV() {
+  if (!allLeads.length) return;
+  const headers = ['#','Business Name','Phone','Email','Address','Pincode','Website','Rating'];
+  const rows = allLeads.map((l, i) => [
+    i + 1,
+    `"${(l.name   || '').replace(/"/g,'""')}"`,
+    `"${(l.phone  || '').replace(/"/g,'""')}"`,
+    `"${(l.email  || '').replace(/"/g,'""')}"`,
+    `"${(l.address|| '').replace(/"/g,'""')}"`,
+    `"${(l.pincode|| '').replace(/"/g,'""')}"`,
+    `"${(l.website|| '').replace(/"/g,'""')}"`,
+    `"${(l.rating || '').toString().replace(/"/g,'""')}"`,
+  ].join(','));
+
+  const csv  = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const kw   = document.getElementById('keyword').value.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  const city = document.getElementById('city').value.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  a.href     = url;
+  a.download = `leads_${kw}_${city}_${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
